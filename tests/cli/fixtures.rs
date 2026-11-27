@@ -38,7 +38,16 @@ pub mod claude {
         {"kind":"agent","label":"Reading the firing schedule","startedAt":1},
         {"kind":"agent","label":"Already done","doneAt":5},
         {"kind":"bash","label":"cargo test"},
-        {"kind":"agent","label":"Checking\tthe header layout","doneAt":null}
+        {"kind":"monitor","label":"Watching\tthe kiln log","startedAt":2},
+        {"kind":"shell","label":"Already built","doneAt":6},
+        {"kind":"agent","label":"Checking\tthe header layout","doneAt":null},
+        {"kind":"shell","label":"cargo build --release","doneAt":null}
+    ]}"#;
+
+    /// A background session with nothing running but a monitor.
+    pub const JOB_WAITING: &str = r#"{"name":"Kiln timer rework","state":"working","fan":[
+        {"kind":"agent","label":"Reading the firing schedule","doneAt":4},
+        {"kind":"monitor","label":"Watching the kiln log","startedAt":2}
     ]}"#;
 }
 

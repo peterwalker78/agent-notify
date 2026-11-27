@@ -47,8 +47,8 @@ the spec wakes the screen for it. Each session's notification replaces its previ
 withdrawn when you send the next prompt.
 
 The same hooks keep a note in $XDG_RUNTIME_DIR/slipstream/working for each open session, saying
-what the agent is working on, whether it is working or idle, and what its subagents are doing, for
-a desktop that shows agents at work, and the command that reopens it in
+what the agent is working on, whether it is working or idle, what its subagents are doing and the
+tasks it has running in the background, for a desktop that shows agents at work, and the command that reopens it in
 $XDG_RUNTIME_DIR/slipstream/resume, for a desktop that brings sessions back at login. They also
 refresh the plan limits `usage` and `card` show, every usage-refresh-secs at most, and notify as
 each limit passes the levels in usage-alerts.

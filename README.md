@@ -62,7 +62,7 @@ agent-notify is also a plugin for [Slipstream](https://github.com/peterwalker78/
 
 The same hooks leave notes that Slipstream reads:
 
-- **Traces on the faded desktop.** Once the desktop has faded to the wallpaper, each open session has a small oscilloscope trace, so you can see from across the room which agents are still working.
+- **Traces on the faded desktop.** Once the desktop has faded to the wallpaper, each open session has a small oscilloscope trace, so you can see from across the room which agents are still working. Each subagent has a line of its own under its session's trace, and so does each task the agent has running in the background, such as a shell or a monitor, in a different shade.
 - **Sessions back with your layout.** When a session opens, a note holds the command that reopens it, so Slipstream brings the agent back in its terminal at the next login.
 - **Reattached after a logout.** A session started with `agent-notify keep` is still working when you log back in, and Slipstream reattaches its terminal.
 

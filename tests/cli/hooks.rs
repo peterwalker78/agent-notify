@@ -151,11 +151,30 @@ fn a_background_session_is_named_by_its_record_with_its_subagents() {
         s.write("home/.claude/sessions/4242.json", claude::SESSION_ENTRY);
         s.write("home/.claude/jobs/5c1d7e2a/state.json", claude::JOB_STATE);
         s.hook("claude", "working", claude::TOOL_USED);
-        let working = "claude: Kiln timer rework\n\nReading the firing schedule\nChecking the header layout\n";
+        let working = "claude: Kiln timer rework\n\nReading the firing schedule\nChecking the header layout\ntask\tWatching the kiln log\ntask\tcargo build --release\n";
         assert_eq!(s.note(AGENT_PID).as_deref(), Some(working));
         // Finished, but still working through its subagents.
         s.hook("claude", "finish", claude::STOP);
         assert_eq!(s.note(AGENT_PID).as_deref(), Some(working));
+    });
+}
+
+#[test]
+fn a_session_waiting_on_a_task_in_the_background_is_idle_with_it_listed() {
+    scenario("job_waiting", |s| {
+        s.desktop();
+        s.write("home/.claude/sessions/4242.json", claude::SESSION_ENTRY);
+        s.write("home/.claude/jobs/5c1d7e2a/state.json", claude::JOB_WAITING);
+        s.hook("claude", "working", claude::TOOL_USED);
+        assert_eq!(
+            s.note(AGENT_PID).as_deref(),
+            Some("claude: Kiln timer rework\n\ntask\tWatching the kiln log\n")
+        );
+        s.hook("claude", "finish", claude::STOP);
+        assert_eq!(
+            s.note(AGENT_PID).as_deref(),
+            Some("claude: Kiln timer rework\nidle\ntask\tWatching the kiln log\n")
+        );
     });
 }
 

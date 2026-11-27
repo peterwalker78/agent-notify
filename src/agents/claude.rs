@@ -121,6 +121,8 @@ pub struct Job {
     pub name: String,
     /// The subagents it has running, by their task: up to eight.
     pub helpers: Vec<String>,
+    /// The shells and monitors it has running in the background, by their label: up to eight.
+    pub tasks: Vec<String>,
 }
 
 /// The record of the background session running as process `pid`, if it has one that can be
@@ -132,6 +134,7 @@ pub fn job_of(env: &Env, pid: u32) -> Option<Job> {
     Some(Job {
         name: job_name(&record),
         helpers: helpers(&record),
+        tasks: tasks(&record),
     })
 }
 
@@ -145,19 +148,33 @@ fn job_name(record: &Value) -> String {
 /// The subagents still running, in the order the record lists them. A malformed entry ends the
 /// list there.
 fn helpers(record: &Value) -> Vec<String> {
+    running(record, &["agent"])
+}
+
+/// The shells and monitors still running in the background, in the order the record lists them,
+/// read the same way as the subagents.
+fn tasks(record: &Value) -> Vec<String> {
+    running(record, &["shell", "monitor"])
+}
+
+/// The labels of the entries of these kinds that haven't finished, on one line each, up to eight.
+fn running(record: &Value, kinds: &[&str]) -> Vec<String> {
     let entries: Vec<&Value> = match record.get("fan") {
         Some(Value::Array(items)) => items.iter().collect(),
         Some(Value::Object(items)) => items.values().collect(),
         _ => Vec::new(),
     };
-    let mut helpers = Vec::new();
+    let mut labels = Vec::new();
     for entry in entries {
         let entry = match entry {
             Value::Object(entry) => entry,
             Value::Null => continue,
             _ => break,
         };
-        let running = entry.get("kind").and_then(Value::as_str) == Some("agent")
+        let running = entry
+            .get("kind")
+            .and_then(Value::as_str)
+            .is_some_and(|kind| kinds.contains(&kind))
             && entry.get("doneAt").is_none_or(Value::is_null);
         if !running {
             continue;
@@ -170,13 +187,13 @@ fn helpers(record: &Value) -> Vec<String> {
         let label = text::strip_controls(&label, false);
         let label = text::cut(&label, 60);
         if !label.trim_start_matches(' ').is_empty() {
-            helpers.push(label.to_owned());
+            labels.push(label.to_owned());
         }
-        if helpers.len() == 8 {
+        if labels.len() == 8 {
             break;
         }
     }
-    helpers
+    labels
 }
 
 /// Whether the background job has something under way: working, or waiting on an answer to
@@ -226,6 +243,34 @@ mod tests {
         assert_eq!(helpers(&record), ["reading the tests", "fixing the docs"]);
         let many = json!({"fan": (0..12).map(|n| json!({"kind": "agent", "label": format!("task {n}")})).collect::<Vec<_>>()});
         assert_eq!(helpers(&many).len(), 8);
+    }
+
+    #[test]
+    fn running_shells_and_monitors_are_tasks_up_to_eight() {
+        let record = json!({"fan": [
+            {"kind": "agent", "label": "reading the tests"},
+            {"kind": "shell", "label": "cargo\ttest   --all", "startedAt": 3, "doneAt": null},
+            {"kind": "monitor", "label": "watching\nthe deploy\u{7}"},
+            {"kind": "shell", "label": "finished build", "doneAt": 9},
+            {"kind": "todo", "label": "not a task"},
+            {"kind": "bash", "label": "not a kind we know"},
+            {"kind": "monitor", "label": "x".repeat(80)},
+        ]});
+        assert_eq!(helpers(&record), ["reading the tests"]);
+        let listed = tasks(&record);
+        assert_eq!(
+            listed[..2],
+            [
+                "cargo test --all".to_owned(),
+                "watching the deploy".to_owned()
+            ]
+        );
+        assert_eq!(listed[2], "x".repeat(60));
+        assert_eq!(listed.len(), 3);
+        assert!(listed.iter().all(|task| !task.contains('\t')));
+        let many = json!({"fan": (0..12).map(|n| json!({"kind": if n % 2 == 0 { "shell" } else { "monitor" }, "label": format!("job {n}")})).collect::<Vec<_>>()});
+        assert_eq!(tasks(&many).len(), 8);
+        assert!(helpers(&many).is_empty());
     }
 
     #[test]

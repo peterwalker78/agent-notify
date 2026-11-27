@@ -371,7 +371,8 @@ impl Hook<'_> {
 
     /// Writes the note that tells the desktop what the agent is doing, only where a desktop has
     /// made the folder for them, and with `only_new` only if there's no note yet. An agent idle
-    /// with subagents still running is working through them.
+    /// with subagents still running is working through them; tasks it left running in the
+    /// background are listed, but leave it idle.
     fn working_note(&self, activity: Activity, only_new: bool) {
         let Some(dir) = self.env.notes_dir().filter(|dir| dir.is_dir()) else {
             return;
@@ -389,18 +390,20 @@ impl Hook<'_> {
             "claude" => claude::job_of(self.env, pid),
             _ => None,
         };
-        let (task, helpers) = match job {
-            Some(job) => (job.name, job.helpers),
+        let (task, helpers, tasks) = match job {
+            Some(job) => (job.name, job.helpers, job.tasks),
             // A subagent's hooks name its own task, not the session's.
             None if self.payload.get(&[&[Key("agent_id")]]).is_some() => Default::default(),
-            None => (transcript::task(&self.payload), Vec::new()),
+            None => (transcript::task(&self.payload), Vec::new(), Vec::new()),
         };
+        // Tasks in the background don't keep it working: one waiting on a monitor is idle.
         let idle = activity != Activity::Working && helpers.is_empty();
         let name = self.note_name(&path, &task);
         if let Err(err) = (Note {
             name,
             idle,
             helpers,
+            tasks,
         })
         .write(&path)
         {
