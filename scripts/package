@@ -36,7 +36,17 @@ dist=$repo/dist
 stage=$dist/agent-notify
 rm -rf "$stage"
 mkdir -p "$stage/bin" "$stage/licences"
-cp "$repo/plugin.toml" "$repo/README.md" "$repo/COPYING" "$stage/"
+cp "$repo/README.md" "$repo/COPYING" "$stage/"
+# The release's version goes in its plugin.toml, from Cargo.toml, so Slipstream's installer can
+# refuse to put back a release older than the one installed. It goes under the name, before any
+# table, where the installer looks for it.
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$repo/Cargo.toml" | head -n 1)
+if [ -z "$version" ]; then
+    echo "package: no version in Cargo.toml" >&2
+    exit 1
+fi
+sed "/^name = /a\\
+version = \"$version\"" "$repo/plugin.toml" >"$stage/plugin.toml"
 cp "$binary" "$stage/bin/agent-notify"
 chmod 755 "$stage/bin/agent-notify"
 "$repo/scripts/crate-licences" "$stage/licences/crates.txt"
